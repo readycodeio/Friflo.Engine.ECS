@@ -12,6 +12,14 @@ namespace Friflo.Engine.ECS;
 public delegate void ForEachEntity<T1>(ref T1 component1, Entity entity)
     where T1 : struct;
 
+/// <summary>
+/// Provide the state of an <paramref name="entity"/> and a <paramref name="context"/> value passed by the caller
+/// within <see cref="ArchetypeQuery{T1}.ForEachEntity{TContext}"/>.
+/// The context lets a <c>static</c> lambda use state without capturing it.
+/// </summary>
+public delegate void ForEachEntityContextArg<T1,TContext>(ref T1 component1, Entity entity, TContext context)
+    where T1 : struct;
+
 
 /// <summary>
 /// A query instance use to retrieve the given component types.
@@ -80,6 +88,25 @@ public sealed class ArchetypeQuery<T1> : ArchetypeQuery
             for (int n = 0; n < chunk1.Length; n++) {
                 var id = ids[n];
                 lambda(ref span1[n], new Entity(localStore, id, nodes[id].revision));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Executes the given <paramref name="lambda"/> for each entity in the query result.<br/>
+    /// The <paramref name="context"/> is passed as last argument to every call, so a <c>static</c> lambda can use it instead of capturing state.
+    /// </summary>
+    public void ForEachEntity<TContext>(ForEachEntityContextArg<T1,TContext> lambda, TContext context)
+    {
+        var localStore = Store;
+        var nodes = localStore.nodes;
+        foreach (var (chunk1, entities) in Chunks)
+        {
+            var span1   = chunk1.Span;
+            var ids     = entities.Ids;
+            for (int n = 0; n < chunk1.Length; n++) {
+                var id = ids[n];
+                lambda(ref span1[n], new Entity(localStore, id, nodes[id].revision), context);
             }
         }
     }

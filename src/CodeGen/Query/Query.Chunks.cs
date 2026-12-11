@@ -18,6 +18,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Threading;
+using Friflo.Engine.ECS.ReadyCode;
 
 // ReSharper disable InconsistentNaming
 // ReSharper disable once CheckNamespace
@@ -109,7 +111,8 @@ public struct ChunkEnumerator<{{args}}> : IEnumerator<Chunks<{{args}}>>
         archetypePos    = -1;
         if (query.checkChange) {
             store = query.store;
-            store.internBase.activeQueryLoops++;
+            store.RwLock.EnterReadLock();
+            Interlocked.Increment(ref store.internBase.activeQueryLoops);
         }
     }
     
@@ -169,7 +172,8 @@ public struct ChunkEnumerator<{{args}}> : IEnumerator<Chunks<{{args}}>>
     // --- IDisposable
     public void Dispose() {
         if (store != null) {
-            store.internBase.activeQueryLoops--;
+            Interlocked.Decrement(ref store.internBase.activeQueryLoops);
+            store.RwLock.ExitReadLock();
         }
     }
 }

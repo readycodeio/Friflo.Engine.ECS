@@ -23,6 +23,14 @@ namespace Friflo.Engine.ECS;
 public delegate void ForEachEntity<{{args}}>({{Join(count, n => $"ref T{n} component{n}", ", ")}}, Entity entity)
 {{Where(count)}};
 
+/// <summary>
+/// Provide the state of an <paramref name="entity"/> and a <paramref name="context"/> value passed by the caller
+/// within <see cref="ArchetypeQuery{{{args}}}.ForEachEntity{TContext}"/>.
+/// The context lets a <c>static</c> lambda use state without capturing it.
+/// </summary>
+public delegate void ForEachEntityContextArg<{{args}},TContext>({{Join(count, n => $"ref T{n} component{n}", ", ")}}, Entity entity, TContext context)
+{{Where(count)}};
+
 
 /// <summary>
 /// A query instance use to retrieve the given component types.
@@ -92,6 +100,25 @@ public sealed class ArchetypeQuery<{{args}}> : ArchetypeQuery // : IEnumerable <
             for (int n = 0; n < chunk1.Length; n++) {
                 var id = ids[n];
                 lambda({{Join(count, n => $"ref span{n}[n]", ", ")}}, new Entity(localStore, id, nodes[id].revision));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Executes the given <paramref name="lambda"/> for each entity in the query result.<br/>
+    /// The <paramref name="context"/> is passed as last argument to every call, so a <c>static</c> lambda can use it instead of capturing state.
+    /// </summary>
+    public void ForEachEntity<TContext>(ForEachEntityContextArg<{{args}},TContext> lambda, TContext context)
+    {
+        var localStore = Store;
+        var nodes = localStore.nodes;
+        foreach (var ({{Join(count, n => $"chunk{n}", ", ")}}, entities) in Chunks)
+        {
+{{JoinLn(count, n => $"            var span{n}   = chunk{n}.Span;")}}
+            var ids     = entities.Ids;
+            for (int n = 0; n < chunk1.Length; n++) {
+                var id = ids[n];
+                lambda({{Join(count, n => $"ref span{n}[n]", ", ")}}, new Entity(localStore, id, nodes[id].revision), context);
             }
         }
     }
