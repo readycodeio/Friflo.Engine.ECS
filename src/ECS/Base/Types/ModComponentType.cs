@@ -37,7 +37,7 @@ internal sealed class ModComponentType : ComponentType
 
     // Wrapped and stored as a field so the AOT-side GC doesn't collect the delegate wrapper
     // between archetype materializations.
-    private readonly AllocHeapDelegate allocHeap;
+    private readonly AllocHeapDelegate? allocHeap;
 
     /// <param name="componentName">
     /// The mod component's full type name. It is the schema's key for this component, which is how a caller
@@ -61,15 +61,20 @@ internal sealed class ModComponentType : ComponentType
                 "managed type.", nameof(componentName));
         }
         this.info = info;
-        allocHeap    = Marshal.GetDelegateForFunctionPointer<AllocHeapDelegate>(info.AllocHeap);
+        // No allocator: the component is plain bytes the host stores itself, in a RawStructHeap
+        allocHeap    = info.AllocHeap == IntPtr.Zero ? null : Marshal.GetDelegateForFunctionPointer<AllocHeapDelegate>(info.AllocHeap);
 
         Unsafe.AsRef(in IsBlittable) = info.IsBlittable != 0;
     }
 
     // Called by the ECS each time an archetype that contains this component type is first
-    // materialized. Calls back into CoreCLR to allocate a fresh TypedComponentHeap<T>.
+    // materialized. Calls back into CoreCLR to allocate a fresh TypedComponentHeap<T>, unless the
+    // component is the host's own bytes.
     internal override unsafe StructHeap CreateHeap()
     {
+        if (allocHeap == null)
+            return new RawStructHeap(StructIndex, info.Stride, ArchetypeUtils.MinCapacity);
+
         // Stack-allocate the output struct. The call is synchronous, so the stack frame
         // is alive for the duration of AllocHeapImpl writing into it.
         AOTHeapPointers pointers;
