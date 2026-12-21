@@ -204,10 +204,10 @@ internal abstract class AbstractEntityRelations
     
     protected int AddEntityRelation(int id, IdArray positions)
     {
+        int position = Archetype.AddEntity(archetype, id); // first: it throws within query loops
         if (positions.count == 0) {
             store.SetOwner(id, structIndex);
         }
-        int position = Archetype.AddEntity(archetype, id);
         positions.Add(position, idHeap);
         positionMap[id] = positions;
         return position;
@@ -216,6 +216,10 @@ internal abstract class AbstractEntityRelations
     /// Executes in O(M)  M: max(number of entity relations)
     protected IdArray RemoveEntityRelation(int id, int position, IdArray positions, int positionIndex)
     {
+        // upfront: checked again in Archetype.MoveLastComponentsTo(), but only after the position maps are changed
+        if (store.internBase.activeQueryLoops > 0) {
+            throw EntityStoreBase.StructuralChangeWithinQueryLoop();
+        }
         var type        = archetype;
         var map         = positionMap;
         var localIdHeap = idHeap;

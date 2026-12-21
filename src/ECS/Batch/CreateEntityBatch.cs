@@ -114,6 +114,7 @@ public sealed class CreateEntityBatch
     public Entity CreateEntity() {
         if (isReturned) throw BatchAlreadyReturnedException();
         var entityStore     = (EntityStore)store;
+        entityStore.ThrowIfInQueryLoop();  // first: an id taken by NewId() is lost on throw
         var id              = entityStore.NewId(); 
         return CreateEntityInternal(entityStore, id);
     }

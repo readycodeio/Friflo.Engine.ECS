@@ -203,11 +203,15 @@ public abstract partial class EntityStoreBase
     }
     
     /// <summary>
-    /// Exception is thrown by add / remove component or tag operations potentially
-    /// calling <see cref="Archetype.MoveEntityTo"/> when within a query loop.
+    /// Exception is thrown by every structural change while a query loop is open on the store:
+    /// one of Friflo's query enumerators, or a loop marked with <see cref="EnterQueryLoop"/>.
     /// </summary>
     /*
-        All methods calling MoveEntityTo() have a runtime exception upfront before calling MoveEntityTo() like:
+        Archetype.AddEntity(), MoveLastComponentsTo(), EnsureCapacity() and EntityStore.CreateEntityNodes()
+        throw it, so every structural change is caught whatever route it takes. See: structural change
+        choke points in Archetype.
+        Public operations that change other state first (an id, an index, a tree, a relation map) check
+        upfront as well, so a throw leaves the store unchanged:
         if (store.internBase.activeQueryLoops > 0) {
             throw EntityStoreBase.StructuralChangeWithinQueryLoop();
         }
@@ -234,7 +238,8 @@ public abstract partial class EntityStoreBase
 
 /// <summary>
 /// Exception is thrown when executing a <b>structural change</b> within a query loop.<br/>
-/// A structural change is adding / removing components or tags.<br/>
+/// A structural change is creating, cloning or deleting an entity, adding / removing components, tags or relations,
+/// or growing an archetype's capacity.<br/>
 /// See <a href="https://friflo.gitbook.io/friflo.engine.ecs/documentation/query#structuralchangeexception">Query > StructuralChangeException.</a>
 /// </summary>
 /// <remarks>

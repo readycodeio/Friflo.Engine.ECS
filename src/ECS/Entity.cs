@@ -650,6 +650,10 @@ public readonly partial struct Entity : IEquatable<Entity>, IComparable<Entity>
     {
         var node = store.nodes[Id];
         if (node.IsAlive(Revision)) {
+            // upfront: checked again in Archetype.MoveLastComponentsTo(), but only after the event and DeleteNode()
+            if (store.internBase.activeQueryLoops > 0) {
+                throw EntityStoreBase.StructuralChangeWithinQueryLoop();
+            }
             try {
                 // Send event. See: SEND_EVENT notes. Note - Specific characteristic: event is send before deleting the entity.
                 store.DeleteEntityEvent(this);

@@ -70,6 +70,7 @@ public sealed class RawEntityStore : EntityStoreBase
         if (this != archetype.store) {
             throw InvalidStoreException(nameof(archetype));
         }
+        ThrowIfInQueryLoop();  // first: an id taken by NewId() is lost on throw
         var id = NewId();
         CreateEntity(archetype, id);
         return id;
@@ -83,6 +84,7 @@ public sealed class RawEntityStore : EntityStoreBase
     
     public int CreateEntity()
     {
+        ThrowIfInQueryLoop();  // first: an id taken by NewId() is lost on throw
         var id = NewId();
         CreateEntity(defaultArchetype, id);
         return id;
@@ -91,11 +93,10 @@ public sealed class RawEntityStore : EntityStoreBase
     private void CreateEntity(Archetype archetype, int id)
     {
         EnsureEntitiesLength(id + 1);
-        var index       = entityCount;
-        entityCount     = index + 1;
         ref var node    = ref entities[id];
-        node.compIndex  = Archetype.AddEntity(archetype, id);
+        node.compIndex  = Archetype.AddEntity(archetype, id); // first: it throws within query loops
         node.archIndex  = archetype.archIndex; // default archetype index
+        entityCount++;
     }
     
     protected internal override void    UpdateEntityCompIndex(int id, int compIndex) {

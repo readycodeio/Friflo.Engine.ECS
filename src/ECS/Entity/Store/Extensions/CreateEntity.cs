@@ -21,6 +21,7 @@ public static partial class EntityStoreExtensions {
     public static Entity CreateEntity(this EntityStore store, in Tags tags)
     {
         var archetype   = store.GetArchetype(default, tags);
+        store.ThrowIfInQueryLoop();  // first: an id taken by NewId() is lost on throw
         var id          = store.NewId();
         store.CreateEntityInternal(archetype, id, out var revision);
         var entity      = new Entity(store, id, revision);
@@ -304,6 +305,7 @@ public static partial class EntityStoreExtensions {
         out int             compIndex)
     {
         archetype   = store.GetArchetype(componentTypes, tags);
+        store.ThrowIfInQueryLoop();  // first: an id taken by NewId() is lost on throw
         var id      = store.NewId();
         compIndex   = store.CreateEntityInternal(archetype, id, out var revision);
         return new Entity(store, id, revision);

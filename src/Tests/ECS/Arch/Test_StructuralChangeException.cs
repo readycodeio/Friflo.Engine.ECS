@@ -21,7 +21,7 @@ public static class Test_StructuralChangeException
             var e = Assert.Throws<StructuralChangeException>(() => {
                 entity.AddTag<TestTag>();
             });
-            Assert.AreEqual("within query loop. See: https://friflo.gitbook.io/friflo.engine.ecs/documentation/query#structuralchangeexception", e!.Message);
+            Assert.AreEqual("within query loops. See: https://friflo.gitbook.io/friflo.engine.ecs/documentation/query#structuralchangeexception", e!.Message);
         }
     }
     
@@ -30,13 +30,14 @@ public static class Test_StructuralChangeException
     {
         var store = new EntityStore();
         store.CreateEntity(new MyComponent1(), new MyComponent2(), new MyComponent3(), new MyComponent4(), new MyComponent4());
+        var target = store.CreateEntity(); // created outside the loop: creating an entity is a structural change
         foreach (var entity in store.Entities)
         {
-            TestExceptions(store, entity);
+            TestExceptions(store, entity, target);
         }
     }
     
-    private static void TestExceptions(EntityStore store, Entity entity)
+    private static void TestExceptions(EntityStore store, Entity entity, Entity target)
     {
         Assert.Throws<StructuralChangeException>(() => {
             entity.AddTag<TestTag>();
@@ -51,12 +52,12 @@ public static class Test_StructuralChangeException
             entity.RemoveComponent<Position>();
         });
         
-        var target = store.CreateEntity();
         Assert.Throws<StructuralChangeException>(() => {
             entity.CopyEntity(target);
         });
         
         var buffer = store.GetCommandBuffer();
+        buffer.AddTag<TestTag>(entity.Id); // an empty buffer returns before its check: nothing to play back
         Assert.Throws<StructuralChangeException>(() => {
             buffer.Playback();
         });

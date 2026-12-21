@@ -122,6 +122,8 @@ public partial class EntityStore
         if (WouldCreateCycle(parentId, childId)) {
             throw OperationCycleException(parentId, childId);
         }
+        var parentEntity    = new Entity(this, parentId);
+        GetTreeNodeRef(parentEntity); // first: adding the parent's TreeNode throws within query loops
         var curParentId = GetTreeParentId(childId);
         if (HasParent(curParentId)) {
             if (curParentId == parentId) {
@@ -134,7 +136,6 @@ public partial class EntityStore
             OnChildNodeRemove(curParentId, childId, curIndex);
         }
         // --- add entity with given id as child to this entity
-        var parentEntity    = new Entity(this, parentId);
         ref var parent      = ref GetTreeNodeRef(parentEntity);
         int index           = parent.childIds.count;
         SetTreeParent(childId, parentId);

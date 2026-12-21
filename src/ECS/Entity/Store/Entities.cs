@@ -32,6 +32,7 @@ public partial class EntityStore
     /// <returns>An <see cref="attached"/> and <see cref="floating"/> entity</returns>
     public Entity CreateEntity()
     {
+        ThrowIfInQueryLoop();  // first: an id taken by NewId() is lost on throw
         var id = NewId();
         CreateEntityInternal(defaultArchetype, id, out var revision);
         var entity = new Entity(this, id, revision);
@@ -70,6 +71,10 @@ public partial class EntityStore
     /// <returns> compIndex to access <see cref="StructHeap{T}.components"/> </returns>
     internal int CreateEntityInternal(Archetype archetype, int id, out short revision)
     {
+        // upfront: checked again in Archetype.AddEntity(), but only after the pid and the node are touched
+        if (internBase.activeQueryLoops > 0) {
+            throw StructuralChangeWithinQueryLoop();
+        }
         // Assign pid: assign pid if intern.pidType == PidType.RandomPids
         if (intern.pidType == PidType.RandomPids) {
             extension.GenerateRandomPidForId(id);
@@ -113,6 +118,10 @@ public partial class EntityStore
         }
         var targetArch = targetStore.GetArchetype(sourceArch.componentTypes, sourceArch.Tags);
         if (targetArch != curTargetArch) {
+            // copy from another store: a structural change to the target store, checked before indexes are removed
+            if (targetStore.internBase.activeQueryLoops > 0) {
+                throw StructuralChangeWithinQueryLoop();
+            }
             var removedIndexTypes = BitSet.Intersect(BitSet.Remove(curTargetArch.componentTypes.bitSet, targetArch.componentTypes.bitSet), EntityExtensions.IndexTypesMask);
             // --- remove indexes of removed indexed components
             if (!removedIndexTypes.IsDefault()) {
@@ -142,6 +151,7 @@ public partial class EntityStore
     {
         var archetype   = entity.GetArchetype() ?? throw EntityArgumentNullException(entity, nameof(entity));
         if (this != entity.store)                  throw InvalidStoreException(nameof(entity));
+        ThrowIfInQueryLoop();  // first: an id taken by NewId() is lost on throw
         var id          = NewId();
         CreateEntityInternal(archetype, id, out var revision);
         var clone       = new Entity(this, id, revision);
@@ -244,6 +254,10 @@ public partial class EntityStore
     
     internal void CreateEntityNodes(Archetype archetype, int count)
     {
+        // structural change choke point: adds entities without Archetype.AddEntity()
+        if (internBase.activeQueryLoops > 0) {
+            throw StructuralChangeWithinQueryLoop();
+        }
         archetype.EnsureCapacity(count);
         int compIndexStart  = archetype.entityCount;
         var entityIds       = archetype.entityIds;

@@ -106,6 +106,7 @@ public sealed partial class Archetype
     public Entity CreateEntity()
     {
         var localStore  = entityStore;
+        localStore.ThrowIfInQueryLoop();  // first: an id taken by NewId() is lost on throw
         var id          = localStore.NewId();
         var compIndex   = localStore.CreateEntityInternal(this, id, out var revision);
         foreach (var heap in structHeaps) {
@@ -156,6 +157,9 @@ public sealed partial class Archetype
         var available = memory.capacity - entityCount;
         if (capacity <= available) {
             return available;
+        }
+        if (store.internBase.activeQueryLoops > 0) {
+            throw EntityStoreBase.StructuralChangeWithinQueryLoop();
         }
         var newCapacity = GetUpperPowerOfTwo(entityCount + capacity);
         Resize(this, newCapacity);
@@ -287,8 +291,11 @@ public sealed partial class Archetype
     
     internal static void MoveLastComponentsTo(Archetype arch, int newIndex, bool updateCompIndex)
     {
-        var lastIndex   = arch.entityCount - 1;
         var store       = arch.store;
+        if (store.internBase.activeQueryLoops > 0) {    // see: structural change choke points
+            throw EntityStoreBase.StructuralChangeWithinQueryLoop();
+        }
+        var lastIndex   = arch.entityCount - 1;
         if (lastIndex != newIndex) {
             // --- move components of last entity to the index where the entity is currently placed to avoid unused entries
             foreach (var heap in arch.structHeaps) {
@@ -330,9 +337,19 @@ public sealed partial class Archetype
         }
     }
     
+    /*  Structural change choke points
+        Every change that adds an entity to an archetype, removes one, or resizes its chunk memory passes
+        through AddEntity(), MoveLastComponentsTo(), EnsureCapacity() or EntityStore.CreateEntityNodes().
+        Each throws while a query loop on the store is open: one of Friflo's enumerators, or a loop marked
+        with EntityStoreBase.EnterQueryLoop(). This catches a change whatever route it came by.
+        Public operations that mutate other state before reaching a choke point check upfront as well,
+        so a throw leaves the store unchanged. */
     /// <returns> the component index in <paramref name="arch"/> </returns>
     internal static int AddEntity(Archetype arch, int id)
     {
+        if (arch.store.internBase.activeQueryLoops > 0) {
+            throw EntityStoreBase.StructuralChangeWithinQueryLoop();
+        }
         var index =  arch.entityCount;
         if (index == arch.memory.capacity) {
             ResizeGrow(arch);
