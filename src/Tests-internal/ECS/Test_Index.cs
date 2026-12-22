@@ -115,14 +115,13 @@ public static class Test_Index
     [Test]
     public static void Test_Index_EntityNode()
     {
-        var indexedIntType  = ComponentTypes.Get<IndexedInt>();
-        var attackType      = ComponentTypes.Get<AttackComponent>();
-        var node  = new EntityNode {
-            isOwner     = (int)indexedIntType.bitSet.l0,
-            isLinked    = (int)attackType.bitSet.l0,
-        };
-        AreEqual("Components: [IndexedInt]",        node.IsOwner.ToString());
-        AreEqual("Components: [AttackComponent]",   node.IsLinked.ToString());
+        var store = new EntityStore();
+        var id = store.CreateEntity().Id;
+        store.SetOwner(id, StructInfo<IndexedInt>.Index);
+        store.SetLinked(id, StructInfo<AttackComponent>.Index);
+
+        AreEqual("Components: [IndexedInt]",      new ComponentTypes { bitSet = store.OwnerMask(id) }.ToString());
+        AreEqual("Components: [AttackComponent]", new ComponentTypes { bitSet = store.LinkedMask(id) }.ToString());
     }
     
     /// Cover <see cref="EntityIndexUtils.RemoveComponentValue"/>

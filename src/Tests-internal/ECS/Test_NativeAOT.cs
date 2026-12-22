@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.Loader;
 using Friflo.Engine.ECS;
 using NUnit.Framework;
 using Tests.ECS;
@@ -12,6 +13,22 @@ public static class Test_NativeAOT
     [Test]
     public static void Test_NativeAOT_CreateSchema() {
 
+        // Registration and assembly scanning are mutually exclusive. Give this test its own
+        // engine statics without resetting the schema used by other tests.
+        var context = new AssemblyLoadContext(nameof(Test_NativeAOT), isCollectible: true);
+        try {
+            context.LoadFromAssemblyPath(typeof(NativeAOT).Assembly.Location);
+            context.LoadFromAssemblyPath(typeof(MyComponent1).Assembly.Location);
+            var fixture = typeof(Test_NativeAOT);
+            var assembly = context.LoadFromAssemblyPath(fixture.Assembly.Location);
+            var check = assembly.GetType(fixture.FullName).GetMethod(nameof(CheckRegisteredSchema));
+            check.CreateDelegate<Action>()();
+        } finally {
+            context.Unload();
+        }
+    }
+
+    public static void CheckRegisteredSchema() {
         var aot = new NativeAOT();
         
         aot.RegisterComponent<MyComponent1>();
@@ -41,7 +58,7 @@ public static class Test_NativeAOT
         var e = Throws<InvalidOperationException>(() => {
             aot.CreateSchema();
         });
-        AreEqual("EntitySchema already created", e!.Message);
+        StringAssert.StartsWith("EntitySchema already created from RegisteredTypes, and RegisteredTypes tried to create it again.", e!.Message);
     }
 }
 

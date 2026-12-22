@@ -1,5 +1,6 @@
-﻿using Friflo.Engine.ECS;
+using Friflo.Engine.ECS;
 using Friflo.Engine.ECS.Serialize;
+using Friflo.Engine.ECS.Utils;
 using NUnit.Framework;
 using Tests.ECS.Index;
 using Tests.ECS.Serialize;
@@ -12,8 +13,7 @@ namespace Internal.ECS {
 public static class Test_SerializeLinkComponent
 {
    
-// referenced entity 1002 is loaded after loading its LinkRelation
-// The fields of store.nodes[1002] .isLinked & .isOwner are assigned
+// Entity 1002 is loaded after the link that points to it.
 private const string Json =
 @"[{
     ""id"": 1,
@@ -40,9 +40,9 @@ private const string Json =
         var entity1 = store.GetEntityById(1);
         AreEqual(1002, entity1.GetComponent<LinkComponent>().entity.Id);
         
-        var attackBit = 1 << StructInfo<LinkComponent>.Index;
-        AreEqual(attackBit, store.nodes[1].isOwner);
-        AreEqual(attackBit, store.nodes[1002].isLinked);
+        var expected = new BitSet(new[] { StructInfo<LinkComponent>.Index });
+        IsTrue(expected.Equals(store.OwnerMask(1)));
+        IsTrue(expected.Equals(store.LinkedMask(1002)));
         
         Entity entityRef = store.GetEntityById(1002);
         IsFalse(entityRef.IsNull);

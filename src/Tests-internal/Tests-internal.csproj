@@ -33,6 +33,7 @@
 
 
     <ItemGroup>
+      <Compile Include="..\Tests\SchemaSetup.cs" Link="SchemaSetup.cs" />
       <ProjectReference Include="..\Tests\Tests.csproj" />
     </ItemGroup>
 
