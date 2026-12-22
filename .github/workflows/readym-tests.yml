@@ -4,7 +4,6 @@ on:
   push:
     branches: [ readym-main ]
   pull_request:
-    branches: [ readym-main ]
 
 jobs:
   tests:
