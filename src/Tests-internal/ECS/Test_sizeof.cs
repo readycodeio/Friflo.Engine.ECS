@@ -18,7 +18,7 @@ public static class Test_sizeof
     [Test]
     public static unsafe void Test_sizeof_EntityNode() {
         var size = sizeof(EntityNode);
-        AreEqual(24, size);
+        AreEqual(16, size);
     }
     
     [Test]
@@ -54,33 +54,33 @@ public static class Test_sizeof
     [Test]
     public static unsafe void Test_sizeof_BitSet() {
         var size = sizeof(BitSet);
-        AreEqual(32, size);
+        AreEqual(64, size);
     }
     
     [Test]
     public static unsafe void Test_sizeof_Tags() {
         var size = sizeof(Tags);
-        AreEqual(32, size);
+        AreEqual(64, size);
     }
     
     [Test]
     public static unsafe void Test_sizeof_ComponentTypes() {
         var size = sizeof(ComponentTypes);
-        AreEqual(32, size);
+        AreEqual(64, size);
     }
         
     [Test]
     public static void Test_sizeof_StructIndexes() {
         var type = typeof(SignatureIndexes);
         var size = Marshal.SizeOf(type!);
-        AreEqual(16, size);
+        AreEqual(24, size);
     }
     
     [Test]
     public static void Test_sizeof_TypeCache() {
         var type = typeof(TypeCache);
         var size = Marshal.SizeOf(type!);
-        AreEqual(24, size);
+        AreEqual(28, size);
     }
     
     [Test]
@@ -152,9 +152,9 @@ public static class Test_sizeof
         
         size = sizeof(EntityChange);
         if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) {
-            AreEqual(80, size);
+            AreEqual(144, size);
         } else {
-            AreEqual(96, size);
+            AreEqual(160, size);
         }
         size = sizeof(EntityEvent);
         AreEqual(8, size);

@@ -1,6 +1,7 @@
-﻿using System.IO;
+using System.IO;
 using Friflo.Engine.ECS;
 using Friflo.Engine.ECS.Serialize;
+using Friflo.Engine.ECS.Utils;
 using NUnit.Framework;
 using Tests.ECS.Relations;
 using Tests.ECS.Serialize;
@@ -13,8 +14,7 @@ namespace Internal.ECS {
 public static class Test_SerializeLinkRelations
 {
    
-// referenced entity 1002 is loaded after loading its LinkRelation
-// The fields of store.nodes[1002] .isLinked & .isOwner are assigned
+// Entity 1002 is loaded after the link that points to it.
 private const string JsonLinkRelation =
 @"[{
     ""id"": 1,
@@ -53,16 +53,15 @@ private const string JsonMissingLinkRelation =
         AreEqual(1002 , relations1[0].target.Id);
         
         var incomingLinks = entity2.GetIncomingLinks<AttackRelation>();
-        var attackBit = 1 << StructInfo<AttackRelation>.Index;
-        AreEqual(attackBit, store.nodes[1].isOwner);
-        AreEqual(attackBit, store.nodes[1002].isLinked);
+        var expected = new BitSet(new[] { StructInfo<AttackRelation>.Index });
+        IsTrue(expected.Equals(store.OwnerMask(1)));
+        IsTrue(expected.Equals(store.LinkedMask(1002)));
         
         AreEqual(1, incomingLinks.Count);
         AreEqual(1, incomingLinks[0].Entity.Id);
 
         entity1.DeleteEntity();
-        AreEqual(0, store.nodes[1].isOwner);
-        // AreEqual(0, store.nodes[1002].isLinked);
+        IsTrue(store.OwnerMask(1).IsDefault());
          
         incomingLinks = entity2.GetIncomingLinks<AttackRelation>();
         AreEqual(0, incomingLinks.Count);
